@@ -1,25 +1,33 @@
-import './Projects.css'
-import CircularGallery from './CircularGallery'
-
-// 👇 1. IMPORT YOUR IMAGES HERE
-// Make sure the filenames match exactly what is in your src/assets folder!
-import image1 from '../assets/project1.jpg'
-import image2 from '../assets/project2.jpg'
-import image3 from '../assets/project3.jpg'
-import image4 from '../assets/project4.jpg'
-// import image5 from '../assets/project5.jpg' (Add more if you have them)
+import React, { useEffect, useState } from 'react';
+import './Projects.css';
+import CircularGallery from './CircularGallery';
+import { supabase } from "../supabaseClient";
 
 const Projects = () => {
-  
-  // 👇 2. USE THEM HERE
-  const projectList = [
-    { image: image1, text: '' },
-    { image: image2, text: '' },
-    { image: image3, text: '' },
-    { image: image4, text: '' },
-    // You can reuse images to fill the circle if you only have a few
-    { image: image1, text: '' }, 
-  ];
+  const [projectList, setProjectList] = useState([]);
+
+  useEffect(() => {
+    fetchProjects();
+  }, []);
+
+  const fetchProjects = async () => {
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching projects:', error);
+    } else {
+      // 👇 UPDATE THIS PART
+      const formattedData = data.map((item) => ({
+        image: item.image_url,
+        text: item.title || '',
+        link: item.project_url // <--- ADD THIS LINE (Must match Supabase column name)
+      }));
+      setProjectList(formattedData);
+    }
+  };
 
   return (
     <section id="projects" style={{ padding: '80px 0', position: 'relative', zIndex: 10 }}>
@@ -39,17 +47,22 @@ const Projects = () => {
       </p>
 
       <div style={{ height: '600px', width: '100%', position: 'relative' }}>
-        <CircularGallery 
-          items={projectList} 
-          bend={3} 
-          textColor="#ffffff" 
-          borderRadius={0.05} 
-          scrollEase={0.05} 
-        />
+        {/* Only show gallery if we have projects */}
+        {projectList.length > 0 ? (
+          <CircularGallery 
+            items={projectList} 
+            bend={3} 
+            textColor="#ffffff" 
+            borderRadius={0.05} 
+            scrollEase={0.05} 
+          />
+        ) : (
+          <p style={{textAlign: 'center', color: 'white'}}>Loading projects...</p>
+        )}
       </div>
 
     </section>
-  )
-}
+  );
+};
 
-export default Projects
+export default Projects;

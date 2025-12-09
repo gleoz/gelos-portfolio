@@ -1,55 +1,58 @@
+import React, { useEffect, useState } from 'react';
 import { FaPhoneAlt, FaFacebookF, FaInstagram } from 'react-icons/fa';
 import { MdEmail } from 'react-icons/md';
 import './Contact.css';
+import { supabase } from "../supabaseClient";
+
+// Helper to map DB "platform" names to Icons
+const iconMap = {
+  Email: <MdEmail />,
+  Phone: <FaPhoneAlt />,
+  Facebook: <FaFacebookF />,
+  Instagram: <FaInstagram />
+};
 
 const Contact = () => {
+  const [contacts, setContacts] = useState([]);
+
+  useEffect(() => {
+    fetchContacts();
+  }, []);
+
+  const fetchContacts = async () => {
+    const { data, error } = await supabase
+      .from('contacts')
+      .select('*')
+      .order('id', { ascending: true });
+
+    if (error) console.error('Error fetching contacts:', error);
+    else setContacts(data);
+  };
+
   return (
     <section id="contact" className="contact-section">
       <h2 className="contact-title">Get in Touch</h2>
       <p className="contact-subtitle">Let's build something amazing together.</p>
 
       <div className="contact-grid">
-        
-        {/* Email */}
-        <a href="mailto:gelogelosantosgelo@gmail.com" className="contact-card">
-          <div className="icon-box">
-            <MdEmail />
-          </div>
-          <div className="info-box">
-            <h3>Email</h3>
-            <span>gelogelosantosgelo@gmail.com</span>
-          </div>
-        </a>
-
-        {/* Phone */}
-        <a href="tel:09467160633" className="contact-card">
-          <div className="icon-box">
-            <FaPhoneAlt />
-          </div>
-          <div className="info-box">
-            <h3>Phone</h3>
-            <span>0946-716-0633</span>
-          </div>
-        </a>
-        <a href="https://www.facebook.com/angelo.santos.8.9" target="_blank" rel="noopener noreferrer" className="contact-card">
-          <div className="icon-box">
-            <FaFacebookF />
-          </div>
-          <div className="info-box">
-            <h3>Facebook</h3>
-            <span>Message me</span>
-          </div>
-        </a>
-        <a href="https://www.instagram.com/gleo.xle/" target="_blank" rel="noopener noreferrer" className="contact-card">
-          <div className="icon-box">
-            <FaInstagram />
-          </div>
-          <div className="info-box">
-            <h3>Instagram</h3>
-            <span>Follow me</span>
-          </div>
-        </a>
-
+        {contacts.map((contact) => (
+          <a 
+            key={contact.id} 
+            href={contact.link} 
+            target={contact.platform !== 'Phone' && contact.platform !== 'Email' ? "_blank" : "_self"} 
+            rel="noopener noreferrer" 
+            className="contact-card"
+          >
+            <div className="icon-box">
+              {/* Renders the icon based on the platform name in DB */}
+              {iconMap[contact.platform] || <MdEmail />} 
+            </div>
+            <div className="info-box">
+              <h3>{contact.platform}</h3>
+              <span>{contact.display_text}</span>
+            </div>
+          </a>
+        ))}
       </div>
     </section>
   );

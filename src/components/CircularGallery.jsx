@@ -103,6 +103,7 @@ class Media {
     scene,
     screen,
     text,
+    link, // <--- 1. NEW: Accept link here
     viewport,
     bend,
     textColor,
@@ -119,6 +120,7 @@ class Media {
     this.scene = scene;
     this.screen = screen;
     this.text = text;
+    this.link = link; // <--- 2. NEW: Store it
     this.viewport = viewport;
     this.bend = bend;
     this.textColor = textColor;
@@ -270,9 +272,8 @@ class Media {
     }
     this.scale = this.screen.height / 1500;
     
-    // 👇 THESE 2 LINES CONTROL THE SHAPE (LANDSCAPE NOW)
-    this.plane.scale.y = (this.viewport.height * (600 * this.scale)) / this.screen.height; // Decreased height
-    this.plane.scale.x = (this.viewport.width * (1000 * this.scale)) / this.screen.width; // Increased width
+    this.plane.scale.y = (this.viewport.height * (600 * this.scale)) / this.screen.height; 
+    this.plane.scale.x = (this.viewport.width * (1000 * this.scale)) / this.screen.width; 
     
     this.plane.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
     this.padding = 2;
@@ -308,6 +309,10 @@ class App {
     this.createMedias(items, bend, textColor, borderRadius, font);
     this.update();
     this.addEventListeners();
+    
+    // 3. NEW: Variables to track click vs drag
+    this.clickStartX = 0;
+    this.clickStartY = 0;
   }
   createRenderer() {
     this.renderer = new Renderer({
@@ -334,8 +339,8 @@ class App {
     });
   }
   createMedias(items, bend = 1, textColor, borderRadius, font) {
-
-    const galleryItems = items && items.length ? items : defaultItems;
+    
+    const galleryItems = items && items.length ? items : [];
     this.mediasImages = galleryItems.concat(galleryItems);
     this.medias = this.mediasImages.map((data, index) => {
       return new Media({
@@ -348,6 +353,7 @@ class App {
         scene: this.scene,
         screen: this.screen,
         text: data.text,
+        link: data.link, // <--- 4. NEW: Pass link here
         viewport: this.viewport,
         bend,
         textColor,
@@ -359,7 +365,13 @@ class App {
   onTouchDown(e) {
     this.isDown = true;
     this.scroll.position = this.scroll.current;
-    this.start = e.touches ? e.touches[0].clientX : e.clientX;
+    
+    // 5. NEW: Record where the click started
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    const y = e.touches ? e.touches[0].clientY : e.clientY;
+    this.start = x;
+    this.clickStartX = x;
+    this.clickStartY = y;
   }
   onTouchMove(e) {
     if (!this.isDown) return;
@@ -367,10 +379,42 @@ class App {
     const distance = (this.start - x) * (this.scrollSpeed * 0.025);
     this.scroll.target = this.scroll.position + distance;
   }
-  onTouchUp() {
+  onTouchUp(e) {
     this.isDown = false;
+    
+    // 6. NEW: Detect if it was a Click or a Drag
+    const x = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+    const y = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
+    
+    const distMoved = Math.sqrt(
+      Math.pow(x - this.clickStartX, 2) + Math.pow(y - this.clickStartY, 2)
+    );
+
+    // If moved less than 10 pixels, consider it a CLICK
+    if (distMoved < 10) {
+      this.handleClick();
+    }
+
     this.onCheck();
   }
+
+  // 7. NEW: Handle the click logic
+  handleClick() {
+    if (!this.medias) return;
+
+    // Find which media is closest to the center of the screen
+    // The "x" position is 0 when it is in the center
+    const centeredMedia = this.medias.find(media => {
+      const xPos = media.plane.position.x;
+      // Check if the media is roughly in the middle (within half its width)
+      return Math.abs(xPos) < (media.width / 2);
+    });
+
+    if (centeredMedia && centeredMedia.link) {
+       window.open(centeredMedia.link, '_blank');
+    }
+  }
+
   onWheel(e) {
     const delta = e.deltaY || e.wheelDelta || e.detail;
     this.scroll.target += (delta > 0 ? this.scrollSpeed : -this.scrollSpeed) * 0.2;
